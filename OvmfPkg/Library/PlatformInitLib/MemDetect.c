@@ -164,6 +164,13 @@ PlatformGetFirstNonAddressCB (
   there are multiple memory blocks below 4G though, because SVSM caves out a
   chunk of memory for itself.  Only the first of these blocks is considered
   low memory.
+
+  TDVF is a special case: the TdHob reports the below-4G RAM as separate
+  EFI_RESOURCE_SYSTEM_MEMORY (already accepted) and EFI_RESOURCE_MEMORY_UNACCEPTED
+  blocks that are all usable by the guest (SEC accepts the whole below-4G range
+  in ProcessHobList()).  Treat all below-4G memory blocks as low memory, matching
+  the pre-SVSM behaviour, so that PublishPeiMemory() does not compute a bogus
+  MemoryBase from a tiny (accepted-only) first block.
 **/
 STATIC
 VOID
@@ -172,7 +179,31 @@ PlatformGetLowMemoryCB (
   IN OUT EFI_HOB_PLATFORM_INFO  *PlatformInfoHob
   )
 {
+  UINT64  Candidate;
+
   if (E820Entry->Type != EfiAcpiAddressRangeMemory) {
+    return;
+  }
+
+  if (CcProbe () == CcGuestTypeIntelTdx) {
+    //
+    // PlatformScanE820Tdx() also surfaces above-4G RAM as EfiAcpiAddressRangeMemory
+    // entries.  Ignore those; only below-4G blocks contribute to low memory.
+    //
+    if (E820Entry->BaseAddr >= BASE_4GB) {
+      return;
+    }
+
+    Candidate = E820Entry->BaseAddr + E820Entry->Length;
+    if (Candidate > MAX_UINT32) {
+      Candidate = MAX_UINT32;
+    }
+
+    if (PlatformInfoHob->LowMemory < Candidate) {
+      DEBUG ((DEBUG_INFO, "%a: LowMemory=0x%Lx\n", __func__, Candidate));
+      PlatformInfoHob->LowMemory = (UINT32)Candidate;
+    }
+
     return;
   }
 
