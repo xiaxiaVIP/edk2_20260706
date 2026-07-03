@@ -48,6 +48,7 @@
   Pk/CryptTsNull.c
   Pk/CryptEcNull.c
   Pk/CryptEdDsaNull.c
+  Pem/CryptPemEcPublicNull.c
   Pem/CryptPemNull.c
   Rand/CryptRandNull.c
   Pk/CryptRsaPssNull.c
